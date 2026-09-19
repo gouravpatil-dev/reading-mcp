@@ -1,0 +1,25 @@
+{
+  "name": "reading-mcp",
+  "version": "1.0.0",
+  "description": "An MCP server exposing a personal reading log as tools and resources for AI clients",
+  "main": "dist/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "keywords": ["mcp", "model-context-protocol", "reading-tracker"],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.0.0",
+    "better-sqlite3": "^11.3.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^20.11.0",
+    "typescript": "^5.6.0",
+    "tsx": "^4.19.0"
+  }
+}
