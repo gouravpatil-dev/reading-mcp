@@ -4,8 +4,8 @@ import { errorMessage } from '../approval';
 
 export const searchBooksInputShape = {
   genre: z.string().optional().describe('Filter to books in this genre.'),
-  from_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Only books finished on or after this date, format YYYY-MM-DD.'),
-  to_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Only books finished on or before this date, format YYYY-MM-DD.'),
+  from_date: z.iso.date().optional().describe('Only books finished on or after this date, format YYYY-MM-DD.'),
+  to_date: z.iso.date().optional().describe('Only books finished on or before this date, format YYYY-MM-DD.'),
 };
 
 interface BookRow {

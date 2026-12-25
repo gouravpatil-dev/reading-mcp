@@ -44,7 +44,7 @@ async function main() {
     {
       title: 'Log a finished book',
       description:
-        'Log a book you finished reading. This is a two-step tool: calling it without confirm=true returns a preview of what will be saved without writing anything. Call it again with the same values and confirm=true to actually save the book.',
+        'Log a book you finished reading. This is a two-step tool: calling it without confirm=true returns a preview of what will be saved without writing anything. Show the preview to the user, and once they approve, call it again with the same values and confirm=true to save the book. Confirming without a matching preview is refused.',
       inputSchema: logBookInputShape,
     },
     logBookHandler

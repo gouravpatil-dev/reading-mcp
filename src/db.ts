@@ -1,7 +1,12 @@
 import Database from 'better-sqlite3';
+import fs from 'fs';
 import path from 'path';
 
-const DB_PATH = path.resolve(__dirname, '../data/reading.db');
+// READING_DB_PATH lets the tests and the demo use a throwaway database.
+const DB_PATH = path.resolve(process.env.READING_DB_PATH || path.join(__dirname, '../data/reading.db'));
+
+// SQLite creates the file but not its folder, and data/ is not in the repo.
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 export const db = new Database(DB_PATH);
 

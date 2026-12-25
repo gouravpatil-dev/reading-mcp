@@ -1,17 +1,19 @@
 import { z } from 'zod';
 import { db } from '../db';
-import { handleConfirmation, errorMessage } from '../approval';
+import { PreviewGate, errorMessage } from '../approval';
+
+const previews = new PreviewGate();
 
 export const logBookInputShape = {
-  date_finished: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Date the book was finished, format YYYY-MM-DD.'),
+  date_finished: z.iso.date().describe('Date the book was finished, format YYYY-MM-DD.'),
   title: z.string().min(1).describe('The book title.'),
-  pages: z.number().positive().describe('Number of pages, must be greater than 0.'),
+  pages: z.number().int().positive().describe('Number of pages, a whole number greater than 0.'),
   genre: z.string().min(1).describe('Genre, e.g. Technical, Sci-Fi, Fantasy, Non-Fiction.'),
   confirm: z
     .boolean()
     .default(false)
     .describe(
-      'Set to true to actually save the book. Leave false (the default) to preview what would be saved without writing anything.'
+      'Set to true to save a book that was already previewed with the same values. Leave false (the default) to get that preview without writing anything.'
     ),
 };
 
@@ -26,17 +28,39 @@ interface LogBookInput {
 export async function logBookHandler(input: LogBookInput) {
   const { date_finished, title, pages, genre, confirm } = input;
 
-  const previewMessage =
-    `Preview of book to be logged (nothing has been saved yet):\n` +
+  const values = [date_finished, title, pages, genre];
+  const details =
     `Date finished: ${date_finished}\n` +
     `Title: ${title}\n` +
     `Pages: ${pages}\n` +
-    `Genre: ${genre}\n\n` +
-    `To actually save this book, call this tool again with the same values and confirm: true.`;
+    `Genre: ${genre}`;
 
-  const preview = handleConfirmation(confirm, previewMessage);
-  if (preview !== null) {
-    return { content: [{ type: 'text' as const, text: preview }] };
+  if (!confirm) {
+    previews.recordPreview(values);
+    return {
+      content: [
+        {
+          type: 'text' as const,
+          text:
+            `Preview of book to be logged (nothing has been saved yet):\n${details}\n\n` +
+            `Show this to the user. Once they approve, call this tool again with the same values and confirm: true.`,
+        },
+      ],
+    };
+  }
+
+  if (!previews.consumePreview(values)) {
+    return {
+      content: [
+        {
+          type: 'text' as const,
+          text:
+            `Nothing was saved: there is no current preview for these exact values.\n` +
+            `Call this tool without confirm to get a preview, show it to the user, then confirm it.`,
+        },
+      ],
+      isError: true,
+    };
   }
 
   try {
@@ -50,12 +74,7 @@ export async function logBookHandler(input: LogBookInput) {
         {
           type: 'text' as const,
           text:
-            `Book successfully saved!\n` +
-            `ID: ${info.lastInsertRowid}\n` +
-            `Date finished: ${date_finished}\n` +
-            `Title: ${title}\n` +
-            `Pages: ${pages}\n` +
-            `Genre: ${genre}`,
+            `Book successfully saved!\nID: ${info.lastInsertRowid}\n${details}`,
         },
       ],
     };
