@@ -7,9 +7,16 @@
   "scripts": {
     "dev": "tsx src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "test": "npm run build && node --import tsx --test test/server.test.ts test/approval.test.ts",
+    "demo": "npm run build && tsx scripts/demo.ts"
   },
-  "keywords": ["mcp", "model-context-protocol", "reading-tracker"],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "reading-tracker"
+  ],
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/server": "^2.0.0",
@@ -17,9 +24,13 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/better-sqlite3": "^7.6.11",
     "@types/node": "^20.11.0",
-    "typescript": "^5.6.0",
-    "tsx": "^4.19.0"
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
