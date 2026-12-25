@@ -1,16 +1,18 @@
 # ReadingMCP
 
-An MCP (Model Context Protocol) server that lets an AI client safely read and take
-actions on a dataset — in this case, a personal reading log — through natural
-conversation instead of a UI. The point of this project isn't the reading log
-itself; it's the pattern: exposing tools an AI can call, background data it can
-read, and a deliberate confirm-before-write safeguard on the one action that
-modifies data. That pattern is the same whether the dataset behind it is a
-reading list, a task board, or anything else — this project just needed one
-concrete example to build it around.
+[![CI](https://github.com/gouravpatil-dev/reading-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/gouravpatil-dev/reading-mcp/actions/workflows/ci.yml)
 
-This is a standalone demo project. It does not connect to any other existing
-application, and the sample data below is entirely fictional.
+An MCP (Model Context Protocol) server that lets an AI client read a dataset and
+write to it safely. The server itself refuses any write that wasn't previewed first,
+so the safeguard doesn't depend on the AI model following instructions.
+
+![The server refuses an unpreviewed write, returns a preview, then saves the confirmed book](docs/confirm-flow.gif)
+
+The dataset here is a small personal reading log, but the pattern is the point: tools
+an AI can call, background data it can read, and a preview-then-confirm step on the one
+action that changes data. The same pattern would fit a task board or any other dataset.
+
+This is a standalone demo project, and its sample data is entirely fictional.
 
 ## What it exposes
 
@@ -21,10 +23,17 @@ application, and the sample data below is entirely fictional.
 
 ## Setup
 
+You need Node.js 20 or later.
+
 ```bash
+git clone https://github.com/gouravpatil-dev/reading-mcp.git
+cd reading-mcp
 npm install
 npm run build
 ```
+
+To watch the confirm flow shown above without setting up an AI client, run
+`npm run demo`. It uses a throwaway database.
 
 ## Connecting to Claude Desktop
 
@@ -46,6 +55,16 @@ run `npm run build` first. Then add this to your Claude Desktop config file
 Replace `/absolute/path/to/reading-mcp` with wherever you actually cloned this
 project, then fully restart Claude Desktop.
 
+## Tests
+
+```bash
+npm test
+```
+
+The tests start the compiled server and talk to it over stdio, as an AI client would.
+They cover every tool, the resource, the confirm rules and a first start with no
+`data/` folder. GitHub Actions runs them on every pull request.
+
 ## Testing with MCP Inspector
 
 Before wiring this into any client, it's worth checking it works in isolation
@@ -66,17 +85,20 @@ Check the **Resources** tab and read `books://all` to see the full list.
 
 ## The human-in-the-loop design of `log_book`
 
-`log_book` is deliberately a two-step tool rather than writing immediately.
-Calling it without `confirm: true` returns a plain-text preview of exactly what
-would be saved and does not touch the database at all. Only a second call with
-the same values and `confirm: true` actually performs the write. This matters
-because an AI model can misinterpret a request or fill in details you didn't
-intend — for a tool that modifies data, requiring an explicit confirmed
-follow-up call means a mistaken or ambiguous request surfaces as a preview for
-a human to catch, rather than silently writing bad data. This same pattern is
-what a real production MCP server would use for any action with a side effect —
-sending a message, deleting a record, charging a card — not just this demo's
-book-logging tool.
+`log_book` never writes on the first call:
+
+1. Called without `confirm: true`, it returns a plain-text preview of exactly what
+   would be saved, and doesn't touch the database.
+2. Called again with the same values and `confirm: true`, it saves the book.
+
+The server enforces this order. It remembers each preview and refuses a confirmation
+that has no matching one, whose values have changed, or that comes more than ten
+minutes later. Each preview allows one save, so a repeated call can't log a book twice.
+
+This matters because an AI model can misread a request or fill in details you didn't
+intend. A mistake shows up as a preview a person can catch, instead of as bad data. The
+same pattern suits any action with a side effect, such as sending a message, deleting a
+record or charging a card.
 
 ## Known Limitations
 
@@ -87,6 +109,9 @@ book-logging tool.
   transport is inherently local: the AI client launches this server as a
   subprocess on your own machine, it's never exposed over a network, so there's
   no remote caller to authenticate.
+- **The server can't tell who confirmed.** It guarantees that a preview came first, but
+  not that a person read it. A client that calls tools without asking the user could
+  still preview and confirm by itself, so keep tool approval turned on in your client.
 - **The seed data is entirely fictional**, generated for demonstration purposes only.
 
 ## Project structure
@@ -102,7 +127,14 @@ reading-mcp/
 │   │   ├── getSummary.ts     # read-only: reading summary by genre
 │   │   ├── searchBooks.ts    # read-only: filter books by genre/date range
 │   │   └── logBook.ts        # write tool, with the confirm-before-write flow above
-│   └── approval.ts           # shared confirm-flow helper + safe error-message helper
+│   └── approval.ts           # preview gate behind the confirm flow + error-message helper
+├── test/                     # end-to-end tests over stdio, plus preview expiry
+├── scripts/
+│   └── demo.ts               # plays the confirm flow (npm run demo)
 └── data/
     └── reading.db            # created at runtime, gitignored
 ```
+
+## License
+
+[MIT](LICENSE)
