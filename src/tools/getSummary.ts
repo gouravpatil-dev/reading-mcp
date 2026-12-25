@@ -4,7 +4,7 @@ import { errorMessage } from '../approval';
 
 // Raw shape (not a wrapped z.object) — this is what registerTool's inputSchema expects.
 export const getSummaryInputShape = {
-  month: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('Filter to books finished in one month, format YYYY-MM. Omit to summarize everything.'),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().describe('Filter to books finished in one month, format YYYY-MM. Omit to summarize everything.'),
 };
 
 interface GenreRow {
