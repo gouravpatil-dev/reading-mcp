@@ -2,22 +2,15 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 
-// READING_DB_PATH lets the tests and the demo use a throwaway database.
+import type { NewBook } from './books';
+
 const DB_PATH = path.resolve(process.env.READING_DB_PATH || path.join(__dirname, '../data/reading.db'));
 
-// SQLite creates the file but not its folder, and data/ is not in the repo.
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 export const db = new Database(DB_PATH);
 
-interface SeedBook {
-  date_finished: string;
-  title: string;
-  pages: number;
-  genre: string;
-}
-
-const SEED_DATA: SeedBook[] = [
+const SEED_DATA: NewBook[] = [
   { date_finished: '2026-01-08', title: 'The Pragmatic Programmer', pages: 352, genre: 'Technical' },
   { date_finished: '2026-01-20', title: 'Project Hail Mary', pages: 496, genre: 'Sci-Fi' },
   { date_finished: '2026-01-28', title: 'Sapiens', pages: 443, genre: 'Non-Fiction' },
@@ -31,39 +24,38 @@ const SEED_DATA: SeedBook[] = [
   { date_finished: '2026-03-29', title: 'Thinking, Fast and Slow', pages: 499, genre: 'Non-Fiction' },
 ];
 
-// Creates the schema and seeds sample data on first run only. Safe to call on every
-// startup — if the table already exists, this does nothing.
+export function insertBook(book: NewBook): number | bigint {
+  return db
+    .prepare(
+      `INSERT INTO books (date_finished, title, pages, genre) VALUES (@date_finished, @title, @pages, @genre)`
+    )
+    .run(book).lastInsertRowid;
+}
+
 export function initializeDB(): void {
   const tableExists = db
     .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'books'`)
     .get();
 
   if (tableExists) {
-    // IMPORTANT: never use console.log() in this file or anywhere in an MCP stdio server.
-    // Stdout is reserved for the JSON-RPC protocol stream itself — any stray console.log
-    // output corrupts every message the client tries to parse. Always use console.error
-    // (stderr) for diagnostic/status logging instead.
     console.error('[reading-mcp] Database already initialized');
     return;
   }
 
-  db.exec(`
-    CREATE TABLE books (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      date_finished TEXT NOT NULL,
-      title TEXT NOT NULL,
-      pages INTEGER NOT NULL,
-      genre TEXT NOT NULL
-    )
-  `);
+  const books = process.env.READING_SAMPLE_DATA === 'off' ? [] : SEED_DATA;
 
-  const insert = db.prepare(
-    `INSERT INTO books (date_finished, title, pages, genre) VALUES (@date_finished, @title, @pages, @genre)`
-  );
-  const insertMany = db.transaction((rows: SeedBook[]) => {
-    for (const row of rows) insert.run(row);
-  });
-  insertMany(SEED_DATA);
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE books (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date_finished TEXT NOT NULL,
+        title TEXT NOT NULL,
+        pages INTEGER NOT NULL,
+        genre TEXT NOT NULL
+      )
+    `);
+    books.forEach(insertBook);
+  })();
 
-  console.error(`[reading-mcp] Database seeded with ${SEED_DATA.length} sample books`);
+  console.error(`[reading-mcp] Database created with ${books.length} sample books`);
 }
