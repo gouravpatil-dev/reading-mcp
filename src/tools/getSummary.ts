@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { db } from '../db';
-import { errorMessage } from '../approval';
+import { errorMessage, errorResult, textResult } from '../results';
 
 export const getSummaryInputShape = {
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().describe('Filter to books finished in one month, format YYYY-MM. Omit to summarize everything.'),
@@ -14,14 +14,14 @@ interface GenreRow {
 
 export async function getSummaryHandler({ month }: { month?: string }) {
   try {
-    let query = `SELECT genre, COUNT(*) as count, SUM(pages) as total_pages FROM books`;
+    let query = `SELECT MIN(genre) as genre, COUNT(*) as count, SUM(pages) as total_pages FROM books`;
     const params: Record<string, string> = {};
 
     if (month) {
       query += ` WHERE date_finished LIKE @month || '-%'`;
       params.month = month;
     }
-    query += ` GROUP BY genre ORDER BY genre`;
+    query += ` GROUP BY genre COLLATE NOCASE ORDER BY genre COLLATE NOCASE`;
 
     const rows = db.prepare(query).all(params) as GenreRow[];
     const totalBooks = rows.reduce((sum, row) => sum + row.count, 0);
@@ -38,11 +38,8 @@ export async function getSummaryHandler({ month }: { month?: string }) {
       text += `\nTotal: ${totalBooks} book${totalBooks === 1 ? '' : 's'}, ${totalPages} pages`;
     }
 
-    return { content: [{ type: 'text' as const, text }] };
+    return textResult(text);
   } catch (err) {
-    return {
-      content: [{ type: 'text' as const, text: `Error generating summary: ${errorMessage(err)}` }],
-      isError: true,
-    };
+    return errorResult(`Error generating summary: ${errorMessage(err)}`);
   }
 }

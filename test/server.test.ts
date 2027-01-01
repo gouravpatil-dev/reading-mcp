@@ -54,9 +54,17 @@ test('starts from a fresh clone, where data/ does not exist', async () => {
   assert.ok(fs.existsSync(path.join(clone, 'data/reading.db')));
 });
 
-test('lists the three tools and the books resource', async () => {
+test('lists the tools and the books resource', async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ['get_reading_summary', 'log_book', 'search_books']);
+  assert.deepEqual(tools.map((t) => t.name).sort(), [
+    'delete_book',
+    'get_reading_summary',
+    'log_book',
+    'search_books',
+  ]);
+  const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort();
+  assert.deepEqual(readOnly, ['get_reading_summary', 'search_books']);
+  assert.equal(tools.find((t) => t.name === 'delete_book')?.annotations?.destructiveHint, true);
   const { resources } = await client.listResources();
   assert.deepEqual(resources.map((r) => r.uri), ['books://all']);
 });
@@ -83,6 +91,38 @@ test('search_books filters by genre and by an inclusive date range', async () =>
   assert.match(range, /Clean Code/);
   assert.match(range, /The Hobbit/);
   assert.equal(range.split('\n').length, 3);
+});
+
+test('search_books finds part of a title and ignores case', async () => {
+  assert.match((await call('search_books', { title: 'hobb' })).text, /The Hobbit/);
+  assert.equal(
+    (await call('search_books', { genre: 'fantasy' })).text,
+    (await call('search_books', { genre: 'Fantasy' })).text
+  );
+  assert.match((await call('search_books', { title: '%' })).text, /No books match/);
+});
+
+test('search_books rejects a start date after the end date', async () => {
+  const result = await call('search_books', { from_date: '2026-03-01', to_date: '2026-01-01' });
+  assert.equal(result.isError, true);
+  assert.match(result.text, /is after to_date/);
+});
+
+test('get_reading_summary counts a genre once whatever its case', async () => {
+  const book = { ...NEW_BOOK, genre: 'fantasy' };
+  await call('log_book', book);
+  await call('log_book', { ...book, confirm: true });
+  assert.match((await call('get_reading_summary')).text, /Fantasy: 3 books, 1244 pages/);
+});
+
+test('READING_SAMPLE_DATA=off starts with an empty log', async () => {
+  const sampled = client;
+  client = await connect(path.join(ROOT, 'dist/index.js'), {
+    READING_DB_PATH: path.join(tmpDir, 'empty.db'),
+    READING_SAMPLE_DATA: 'off',
+  });
+  await sampled.close();
+  assert.equal(await allBooks(), 'No books recorded yet.');
 });
 
 test('log_book previews without saving, then saves once confirmed', async () => {
@@ -117,11 +157,41 @@ test('one preview allows only one save', async () => {
   assert.equal((await allBooks()).match(/Piranesi/g)?.length, 1);
 });
 
+test('log_book points out a title that is already logged', async () => {
+  assert.doesNotMatch((await call('log_book', NEW_BOOK)).text, /already in the log/);
+  const repeat = await call('log_book', { ...NEW_BOOK, title: 'dune' });
+  assert.match(repeat.text, /"Dune" is already in the log, finished on 2026-03-02/);
+});
+
+test('delete_book previews without deleting, then deletes once confirmed', async () => {
+  const id = Number((await call('search_books', { title: 'Dune' })).text.match(/#(\d+)/)?.[1]);
+
+  const unpreviewed = await call('delete_book', { id, confirm: true });
+  assert.equal(unpreviewed.isError, true);
+  assert.match(unpreviewed.text, /Nothing was deleted/);
+
+  assert.match((await call('delete_book', { id })).text, /nothing has been deleted yet[^]*Title: Dune/);
+  assert.match(await allBooks(), /Dune/);
+
+  assert.equal((await call('delete_book', { id: id + 1, confirm: true })).isError, true);
+  assert.equal((await call('delete_book', { id, confirm: true })).isError, false);
+  const left = await allBooks();
+  assert.doesNotMatch(left, /Dune/);
+  assert.equal(left.split('\n').length, 11);
+});
+
+test('delete_book reports an unknown ID', async () => {
+  const result = await call('delete_book', { id: 999 });
+  assert.equal(result.isError, true);
+  assert.match(result.text, /No book has ID 999/);
+});
+
 for (const [label, bad] of [
   ['an impossible date', { date_finished: '2026-02-30' }],
   ['a fractional page count', { pages: 1.5 }],
   ['zero pages', { pages: 0 }],
   ['an empty title', { title: '' }],
+  ['a blank title', { title: '   ' }],
 ] as const) {
   test(`log_book rejects ${label}`, async () => {
     const result = await call('log_book', { ...NEW_BOOK, ...bad });

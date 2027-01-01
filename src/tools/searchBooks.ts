@@ -1,63 +1,54 @@
 import { z } from 'zod';
+import { bookLine, genreSchema, titleSchema, type Book } from '../books';
 import { db } from '../db';
-import { errorMessage } from '../approval';
+import { errorMessage, errorResult, textResult } from '../results';
 
 export const searchBooksInputShape = {
-  genre: z.string().optional().describe('Filter to books in this genre.'),
+  title: titleSchema.optional().describe('Filter to books whose title contains this text, ignoring case.'),
+  genre: genreSchema.optional().describe('Filter to books in this genre, ignoring case.'),
   from_date: z.iso.date().optional().describe('Only books finished on or after this date, format YYYY-MM-DD.'),
   to_date: z.iso.date().optional().describe('Only books finished on or before this date, format YYYY-MM-DD.'),
 };
 
-interface BookRow {
-  id: number;
-  date_finished: string;
-  title: string;
-  pages: number;
-  genre: string;
-}
-
-export async function searchBooksHandler({
-  genre,
-  from_date,
-  to_date,
-}: {
+interface SearchBooksInput {
+  title?: string;
   genre?: string;
   from_date?: string;
   to_date?: string;
-}) {
+}
+
+export async function searchBooksHandler({ title, genre, from_date, to_date }: SearchBooksInput) {
+  if (from_date && to_date && from_date > to_date) {
+    return errorResult(`from_date (${from_date}) is after to_date (${to_date}). Swap them and try again.`);
+  }
+
   try {
-    let query = 'SELECT * FROM books WHERE 1 = 1';
+    const filters: string[] = [];
     const params: Record<string, string> = {};
 
+    if (title) {
+      filters.push('instr(lower(title), lower(@title)) > 0');
+      params.title = title;
+    }
     if (genre) {
-      query += ' AND genre = @genre';
+      filters.push('genre = @genre COLLATE NOCASE');
       params.genre = genre;
     }
     if (from_date) {
-      query += ' AND date_finished >= @from_date';
+      filters.push('date_finished >= @from_date');
       params.from_date = from_date;
     }
     if (to_date) {
-      query += ' AND date_finished <= @to_date';
+      filters.push('date_finished <= @to_date');
       params.to_date = to_date;
     }
-    query += ' ORDER BY date_finished';
 
-    const rows = db.prepare(query).all(params) as BookRow[];
+    const where = filters.length > 0 ? `WHERE ${filters.join(' AND ')}` : '';
+    const books = db.prepare(`SELECT * FROM books ${where} ORDER BY date_finished, id`).all(params) as Book[];
 
-    if (rows.length === 0) {
-      return { content: [{ type: 'text' as const, text: 'No books match the specified criteria.' }] };
-    }
-
-    const lines = rows.map(
-      (row) => `${row.date_finished} | ${row.title} | ${row.pages}pp | ${row.genre}`
-    );
-
-    return { content: [{ type: 'text' as const, text: `Matching Books:\n${lines.join('\n')}` }] };
+    if (books.length === 0) return textResult('No books match the specified criteria.');
+    return textResult(`Matching Books:\n${books.map(bookLine).join('\n')}`);
   } catch (err) {
-    return {
-      content: [{ type: 'text' as const, text: `Error searching books: ${errorMessage(err)}` }],
-      isError: true,
-    };
+    return errorResult(`Error searching books: ${errorMessage(err)}`);
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "reading-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "An MCP server exposing a personal reading log as tools and resources for AI clients",
   "main": "dist/index.js",
   "type": "commonjs",
@@ -20,17 +20,17 @@
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/server": "^2.0.0",
-    "better-sqlite3": "^11.3.0",
+    "better-sqlite3": "^12.11.1",
     "zod": "^4.2.0"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/better-sqlite3": "^7.6.11",
-    "@types/node": "^20.11.0",
+    "@types/node": "^22.20.8",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

@@ -1,14 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
+import { bookLine, type Book } from '../books';
 import { db } from '../db';
-import { errorMessage } from '../approval';
-
-interface BookRow {
-  id: number;
-  date_finished: string;
-  title: string;
-  pages: number;
-  genre: string;
-}
 
 export function registerBooksResource(server: McpServer): void {
   server.registerResource(
@@ -16,23 +8,15 @@ export function registerBooksResource(server: McpServer): void {
     'books://all',
     {
       title: 'All books',
-      description: 'Every recorded book, one per line: date finished | title | pages | genre.',
+      description: 'Every recorded book, one per line: #id | date finished | title | pages | genre.',
+      mimeType: 'text/plain',
     },
     async (uri) => {
-      try {
-        const rows = db.prepare('SELECT * FROM books ORDER BY date_finished').all() as BookRow[];
+      const books = db.prepare('SELECT * FROM books ORDER BY date_finished, id').all() as Book[];
+      const text =
+        books.length === 0 ? 'No books recorded yet.' : `All Books:\n${books.map(bookLine).join('\n')}`;
 
-        const text =
-          rows.length === 0
-            ? 'No books recorded yet.'
-            : `All Books:\n${rows
-                .map((row) => `${row.date_finished} | ${row.title} | ${row.pages}pp | ${row.genre}`)
-                .join('\n')}`;
-
-        return { contents: [{ uri: uri.href, text }] };
-      } catch (err) {
-        return { contents: [{ uri: uri.href, text: `Error reading books: ${errorMessage(err)}` }] };
-      }
+      return { contents: [{ uri: uri.href, mimeType: 'text/plain', text }] };
     }
   );
 }
