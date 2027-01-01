@@ -10,11 +10,6 @@ interface BookRow {
   genre: string;
 }
 
-/**
- * Registers the books://all resource: read-only background context listing every
- * recorded book. This is a Resource, not a Tool — the AI client reads it for context
- * rather than "calling" it as an action.
- */
 export function registerBooksResource(server: McpServer): void {
   server.registerResource(
     'all-books',

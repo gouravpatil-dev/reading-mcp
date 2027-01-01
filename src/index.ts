@@ -8,15 +8,12 @@ import { searchBooksInputShape, searchBooksHandler } from './tools/searchBooks';
 import { logBookInputShape, logBookHandler } from './tools/logBook';
 
 async function main() {
-  // Create the schema and seed sample data on first run (idempotent on later runs).
   initializeDB();
 
   const server = new McpServer({ name: 'reading-mcp', version: '1.0.0' });
 
-  // Resource: read-only background context for the AI client.
   registerBooksResource(server);
 
-  // Tools: actions the AI client can call.
   server.registerTool(
     'get_reading_summary',
     {
@@ -53,7 +50,7 @@ async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
 
-  // Always log to stderr, never stdout — stdout is reserved for the MCP protocol stream.
+  // Stdout carries the MCP protocol, so a console.log anywhere in src/ would break the client.
   console.error('reading-mcp server running on stdio');
 }
 

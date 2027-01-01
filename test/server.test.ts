@@ -7,7 +7,6 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
-// These tests start the compiled server and talk to it over stdio, as an AI client would.
 const ROOT = path.resolve(__dirname, '..');
 const NEW_BOOK = { date_finished: '2026-04-05', title: 'Piranesi', pages: 272, genre: 'Fantasy' };
 
@@ -64,7 +63,7 @@ test('lists the three tools and the books resource', async () => {
 
 test('books://all returns every seeded book', async () => {
   const text = await allBooks();
-  assert.equal(text.split('\n').length, 12); // heading + 11 books
+  assert.equal(text.split('\n').length, 12);
   assert.match(text, /2026-03-02 \| Dune \| 688pp \| Sci-Fi/);
 });
 

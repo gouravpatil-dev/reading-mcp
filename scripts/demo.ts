@@ -1,5 +1,3 @@
-// Plays the log_book confirm flow against the real server, using a throwaway database.
-// Run it with: npm run demo
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
